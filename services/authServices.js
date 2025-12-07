@@ -5,9 +5,11 @@ import gravatar from "gravatar";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import { createToken } from "../helpers/jwt.js";
+import { createToken, verifyToken } from "../helpers/jwt.js";
+import sendEmail from "../helpers/sendEmail.js";
+import { verify } from "node:crypto";
 
-const { JWT_SECRET } = process.env;
+const { PUBLIC_URL } = process.env;
 const avatarsPath = path.resolve("public", "avatars");
 
 export const findUser = async (where) => {
@@ -17,13 +19,55 @@ export const findUser = async (where) => {
 export const registerUser = async (payload) => {
     const avatarURL = gravatar.url(payload.email);
     const hashPassword = await bcrypt.hash(payload.password, 10);
-    return User.create({ ...payload, password: hashPassword, avatarURL });
+    const user = await User.create({ ...payload, password: hashPassword, avatarURL });
+
+    const verificationToken = createToken({ email: user.email });
+
+    const verifyEmail = {
+        to: payload.email,
+        subject: "Verify email",
+        html: `<a href="${PUBLIC_URL}/api/auth/verify/${verificationToken}" target="_blank">Click to verify</a>`,
+    };
+
+    await sendEmail(verifyEmail);
+    return user;
+};
+
+export const verifyUser = async (verificationToken) => {
+    const { data, error } = verifyToken(verificationToken);
+    if (error) {
+        throw HttpError(401, error.message);
+    }
+    const user = await findUser({ email: data.email });
+    if (user.verify) throw HttpError(401, "Email was already verified");
+    await user.update({ verify: true });
+};
+
+export const resendVerifyUser = async ({ email }) => {
+    const user = await findUser({ email });
+    if (!user) throw HttpError(401, "Email not found");
+    if (user.verify) throw HttpError(401, "Email was already verified");
+
+    const verificationToken = createToken({ email });
+
+    const verifyEmail = {
+        to: email,
+        subject: "Verify email",
+        html: `<a href="${PUBLIC_URL}/api/auth/verify/${verificationToken}" target="_blank">Click to verify</a>`,
+    };
+
+    await sendEmail(verifyEmail);
+    return user;
 };
 
 export const loginUser = async ({ password, email }) => {
     const user = await findUser({ email });
     if (!user) {
         throw HttpError(401, "Email or password invalid");
+    }
+
+    if (!user.verify) {
+        throw HttpError(401, "Email not verified");
     }
     const passwordCompare = bcrypt.compare(password, user.password);
     if (!passwordCompare) {

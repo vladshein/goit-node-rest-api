@@ -13,6 +13,12 @@ export const registerSchema = Joi.object({
     }),
 });
 
+export const emailSchema = Joi.object({
+    email: Joi.string().pattern(emailRegExp).required().messages({
+        "any.required": "email is required",
+    }),
+});
+
 export const loginSchema = Joi.object({
     password: Joi.string().required().min(8).messages({
         "any.required": "Username is required",

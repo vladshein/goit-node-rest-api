@@ -34,8 +34,13 @@ const User = sequelize.define("user", {
         defaultValue: null,
         allowNull: true,
     },
+
+    verify: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+    },
 });
 
-// User.sync({ force: true });
+// User.sync({ alter: true });
 
 export default User;

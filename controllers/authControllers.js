@@ -4,7 +4,10 @@ import {
     refreshUser,
     logoutUser,
     updateAvatar,
+    verifyUser,
+    resendVerifyUser,
 } from "../services/authServices.js";
+
 export const registerController = async (req, res) => {
     const newUser = await registerUser(req.body);
 
@@ -13,6 +16,22 @@ export const registerController = async (req, res) => {
     });
 };
 
+export const verifyController = async (req, res) => {
+    const { verificationToken } = req.params;
+    await verifyUser(verificationToken);
+
+    res.json({
+        message: "Successfully verified email",
+    });
+};
+
+export const resendVerifyController = async (req, res) => {
+    await resendVerifyUser(req.body);
+
+    req.json({
+        message: "Verify email resend successfully",
+    });
+};
 export const loginController = async (req, res) => {
     const result = await loginUser(req.body);
     res.json(result);
